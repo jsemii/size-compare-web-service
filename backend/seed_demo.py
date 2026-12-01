@@ -27,7 +27,7 @@ def seed_demo_data() -> None:
                 Garment(
                     user_id=user.id,
                     name="잘 맞는 기본 셔츠",
-                    category="상의",
+                    category="긴팔상의",
                     total_length_cm=70,
                     shoulder_cm=46,
                     chest_cm=54,
@@ -36,8 +36,7 @@ def seed_demo_data() -> None:
                 Wishlist(
                     user_id=user.id,
                     name="비교해 볼 셔츠",
-                    shop_name="로컬 데모",
-                    category="상의",
+                    category="긴팔상의",
                     total_length_cm=72,
                     shoulder_cm=47,
                     chest_cm=56,

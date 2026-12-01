@@ -10,8 +10,32 @@ from app.models.user import User
 from app.models.wishlist import Wishlist
 from app.schemas.compare import CompareResponse
 from app.services.compare import compare_garment_with_wish
+from app.services.image_service import get_image_url
+from app.core.categories import resolve_category_comparison
 
 router = APIRouter(prefix="/compare", tags=["compare"])
+
+
+def to_response(
+    garment,
+    wish,
+    unit: str,
+    excluded_fields: frozenset[str] = frozenset(),
+) -> CompareResponse:
+    response = compare_garment_with_wish(
+        garment,
+        wish,
+        unit,
+        excluded_fields=excluded_fields,
+    )
+    response.my_photo_url = get_image_url(garment.photo_key)
+
+    if wish.photo_key:
+        response.wish_photo_url = get_image_url(wish.photo_key) or wish.photo_url
+    else:
+        response.wish_photo_url = wish.photo_url
+
+    return response
 
 
 @router.get("", response_model=CompareResponse)
@@ -44,10 +68,13 @@ def compare(
             detail="해당 위시 상품을 찾을 수 없습니다",
         )
 
-    if garment.category != wish.category:
+    can_compare, excluded_fields, reason = resolve_category_comparison(
+        garment.category, wish.category
+    )
+    if not can_compare:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="카테고리가 다른 항목은 비교할 수 없습니다",
+            detail=reason,
         )
 
-    return compare_garment_with_wish(garment, wish, unit)
+    return to_response(garment, wish, unit, excluded_fields)

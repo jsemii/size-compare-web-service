@@ -8,13 +8,26 @@ from app.schemas.garment import GarmentCreate, GarmentResponse, GarmentUpdate
 from app.services import garment as garment_service
 from app.services.image_service import get_image_url
 
+from app.schemas.measurement import UnitResolutionResponse
+from app.services.measurement_unit import UnitInferenceError
+
 router = APIRouter(prefix="/garments", tags=["garments"])
 
 
-def to_response(garment) -> GarmentResponse:
+def to_response(garment, resolution=None) -> GarmentResponse:
     response = GarmentResponse.model_validate(garment)
+
     if garment.photo_key:
         response.photo_url = get_image_url(garment.photo_key)
+
+    if resolution is not None:
+        response.unit_resolution = UnitResolutionResponse(
+            input_unit=resolution.input_unit,
+            resolved_unit=resolution.resolved_unit,
+            inferred=resolution.inferred,
+            notes=list(resolution.notes),
+        )
+
     return response
 
 
@@ -24,8 +37,19 @@ def create_garment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    garment = garment_service.create_garment(db, current_user.id, data)
-    return to_response(garment)
+    try:
+        garment, resolution = garment_service.create_garment(
+            db,
+            current_user.id,
+            data,
+        )
+    except UnitInferenceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+    return to_response(garment, resolution)
 
 
 @router.post("/{garment_id}/photo", response_model=GarmentResponse)

@@ -2,6 +2,9 @@ from datetime import datetime
 from decimal import Decimal
 from pydantic import Field, BaseModel, ConfigDict
 
+from app.schemas.measurement import InputUnit, UnitResolutionResponse
+from app.schemas.category import Category, UpdateCategory
+
 class WishlistCreate(BaseModel):
     name: str
     total_length_cm: Decimal | None = Field(default=None, gt=0)
@@ -11,8 +14,8 @@ class WishlistCreate(BaseModel):
     waist_cm: Decimal | None = Field(default=None, gt=0)
     hip_cm: Decimal | None = Field(default=None, gt=0)
     photo_url: str | None = None
-    shop_name: str | None = None
-    category: str | None = None
+    category: Category
+    input_unit: InputUnit = "cm"
 
 class WishlistUpdate(BaseModel):
     name: str | None = None
@@ -23,8 +26,7 @@ class WishlistUpdate(BaseModel):
     waist_cm: Decimal | None = Field(default=None, gt=0)
     hip_cm: Decimal | None = Field(default=None, gt=0)
     photo_url: str | None = None
-    shop_name: str | None = None
-    category: str | None = None
+    category: UpdateCategory = None
 
 
 class WishlistResponse(BaseModel):
@@ -39,6 +41,6 @@ class WishlistResponse(BaseModel):
     waist_cm: Decimal | None = None
     hip_cm: Decimal | None = None
     photo_url: str | None = None
-    shop_name: str | None = None
     category: str | None = None
     created_at: datetime
+    unit_resolution: UnitResolutionResponse | None = None
