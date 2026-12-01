@@ -1,71 +1,115 @@
 const token = localStorage.getItem("token");
-console.log(token);
-
 const btn = document.getElementById("register-btn");
 
-function toCm(value) {
-    if (!value) return value;
-    const unit = document.getElementById("unit-select").value;
-    if (unit == "inch") return value / 2.54;
-    return value;
+function redirectIfUnauthorized(response) {
+    if (!localStorage.getItem("token") || response?.status === 401) {
+        localStorage.removeItem("token");
+        window.location.href = "index.html";
+        return true;
+    }
+    return false;
+}
+redirectIfUnauthorized();
+
+function showRegistrationResult(data, photoError = null) {
+    const message = document.getElementById("message");
+    const resolution = data.unit_resolution;
+    let notice = "등록했어요.";
+    if (resolution?.inferred) {
+        notice = resolution.resolved_unit === "inch"
+            ? "inch로 추정되어 cm로 변환했어요."
+            : "cm로 추정되어 저장했어요.";
+    } else if (resolution?.resolved_unit === "inch") {
+        notice = "inch 입력값을 cm로 변환해 저장했어요.";
+    }
+    message.textContent = notice;
+    const notes = resolution?.notes ?? [];
+    const lines = photoError === null
+        ? notes
+        : [`저장은 됐지만 사진 업로드에 실패했어요. (${photoError})`, ...notes];
+    for (const text of lines) {
+        const line = document.createElement("span");
+        line.style.display = "block";
+        line.textContent = text;
+        message.appendChild(line);
+    }
+    setTimeout(() => {
+        window.location.href = "main.html";
+    }, photoError !== null || notes.length > 0 ? 3000 : 1500);
 }
 
 btn.addEventListener("click", async function () {
-    const name = document.getElementById("name").value;
+    if (btn.disabled || redirectIfUnauthorized()) return;
+    const message = document.getElementById("message");
     const category = document.getElementById("category").value;
-    const total_length_cm = document.getElementById("total_length_cm").value;
-    const shoulder_cm = document.getElementById("shoulder_cm").value;
-    const chest_cm = document.getElementById("chest_cm").value;
-    const sleeve_cm = document.getElementById("sleeve_cm").value;
-    const waist_cm = document.getElementById("waist_cm").value;
-    const hip_cm = document.getElementById("hip_cm").value;
-
-    const body = { name: name, category: category };
-
-    if(total_length_cm) body.total_length_cm = toCm(total_length_cm);
-    if(shoulder_cm) body.shoulder_cm = toCm(shoulder_cm);
-    if(chest_cm) body.chest_cm = toCm(chest_cm);
-    if(sleeve_cm) body.sleeve_cm = toCm(sleeve_cm);
-    if(waist_cm) body.waist_cm = toCm(waist_cm);
-    if(hip_cm) body.hip_cm = toCm(hip_cm);
-
-    const response = await fetch("/api/garments", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-        },
-        body: JSON.stringify(body)
-    });
-
-    const data = await response.json();
-    console.log(data);
-
-    // 등록 성공했고, 사진을 골랐으면 → 사진 업로드
-    const photoInput = document.getElementById("photo");
-    if (response.ok && photoInput.files.length > 0) {
-        const garmentId = data.id;                    // 등록 응답에서 id 받기
-        const formData = new FormData();
-        formData.append("file", photoInput.files[0]); // 고른 사진 파일
-
-        const photoResponse = await fetch(`/api/garments/${garmentId}/photo`, {
-            method: "POST",
-            headers: {
-                "Authorization": `Bearer ${token}`
-                // ⚠️ Content-Type 넣지 마! FormData가 알아서 설정함
-            },
-            body: formData
-        });
-        if (!photoResponse.ok) {
-            const photoError = await photoResponse.json();
-            document.getElementById("message").textContent = photoError.detail || "사진 업로드에 실패했습니다.";
-            return;
-        }
+    if (!category) {
+        message.textContent = "카테고리를 선택해주세요.";
+        return;
     }
 
-    document.getElementById("message").textContent = `상태코드: ${response.status}`;
+    btn.disabled = true;
+    let saved = false;
+    try {
+        const body = {
+            name: document.getElementById("name").value,
+            category: category,
+            input_unit: document.getElementById("unit-select").value
+        };
+        for (const field of ["total_length", "shoulder", "chest", "sleeve", "waist", "hip"]) {
+            const value = document.getElementById(`${field}_cm`).value;
+            if (value) body[`${field}_cm`] = Number(value);
+        }
+        const response = await fetch("/api/garments", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            },
+            body: JSON.stringify(body)
+        });
+        if (redirectIfUnauthorized(response)) return;
+        saved = response.ok;
+        const data = await response.json();
+        if (!response.ok) {
+            message.textContent = typeof data.detail === "string"
+                ? data.detail : "등록에 실패했습니다.";
+            return;
+        }
+
+        let photoError = null;
+        const photoInput = document.getElementById("photo");
+        if (photoInput.files.length > 0) {
+            try {
+                const formData = new FormData();
+                formData.append("file", photoInput.files[0]);
+                const photoResponse = await fetch(`/api/garments/${data.id}/photo`, {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${token}` },
+                    body: formData
+                });
+                if (redirectIfUnauthorized(photoResponse)) return;
+                if (!photoResponse.ok) {
+                    const error = await photoResponse.json().catch(() => ({}));
+                    photoError = typeof error.detail === "string"
+                        ? error.detail : "사진 업로드 요청을 처리하지 못했습니다.";
+                }
+            } catch {
+                photoError = "네트워크 연결을 확인해 주세요.";
+            }
+        }
+        showRegistrationResult(data, photoError);
+    } catch {
+        if (saved) {
+            message.textContent = "저장은 됐지만 응답을 확인하지 못했어요. 메인 화면에서 확인해 주세요.";
+            setTimeout(() => { window.location.href = "main.html"; }, 3000);
+        } else {
+            message.textContent = "등록 요청을 처리하지 못했습니다. 네트워크 연결을 확인해 주세요.";
+        }
+    } finally {
+        if (!saved) btn.disabled = false;
+    }
 });
 
-    document.getElementById("main-btn").addEventListener("click", function () {
-        window.location.href = "main.html";
-    });
+document.getElementById("main-btn").addEventListener("click", function () {
+    window.location.href = "main.html";
+});

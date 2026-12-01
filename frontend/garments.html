@@ -8,20 +8,28 @@
 <body>
     <h1>옷 등록</h1>
 
-    <input type="text" id="name" placeholder="옷 이름">
-    <input type="text" id="category" placeholder="카테고리">
-    <input type="number" id="total_length_cm" placeholder="총장(cm)">
-    <input type="number" id="shoulder_cm" placeholder="어깨(cm)">
-    <input type="number" id="chest_cm" placeholder="가슴(cm)">
-    <input type="number" id="sleeve_cm" placeholder="소매(cm)">
-    <input type="number" id="waist_cm" placeholder="허리(cm)">
-    <input type="number" id="hip_cm" placeholder="엉덩이(cm)">
+    <input type="text" id="name" placeholder="[브랜드] 옷 이름">
+    <select id="category" required>
+        <option value="" disabled selected>카테고리 선택</option>
+        <option value="반팔상의">반팔상의</option>
+        <option value="긴팔상의">긴팔상의</option>
+        <option value="아우터">아우터</option>
+        <option value="바지">바지</option>
+        <option value="치마">치마</option>
+    </select>
+    <input type="number" id="total_length_cm" placeholder="총장">
+    <input type="number" id="shoulder_cm" placeholder="어깨너비">
+    <input type="number" id="chest_cm" placeholder="가슴 단면">
+    <input type="number" id="sleeve_cm" placeholder="소매 길이">
+    <input type="number" id="waist_cm" placeholder="허리 단면">
+    <input type="number" id="hip_cm" placeholder="엉덩이 단면">
 
     <input type="file" id="photo" accept="image/*">
 
     <select id="unit-select">
         <option value="cm">cm</option>
         <option value="inch">inch</option>
+        <option value="unknown">모름</option>
     </select>
 
     <button id="register-btn">등록</button>
