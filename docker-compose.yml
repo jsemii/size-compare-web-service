@@ -29,10 +29,10 @@ services:
       JWT_SECRET_KEY: local-demo-only-change-before-deployment
       JWT_ALGORITHM: HS256
       JWT_EXPIRE_MINUTES: 60
-      AWS_ACCESS_KEY_ID: ""
-      AWS_SECRET_ACCESS_KEY: ""
-      AWS_REGION: ap-northeast-2
-      S3_BUCKET_NAME: ""
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_REGION: ${AWS_REGION:-ap-northeast-2}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-}
     ports:
       - "8000:8000"
     depends_on:
