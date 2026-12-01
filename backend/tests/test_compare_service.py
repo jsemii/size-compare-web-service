@@ -115,3 +115,79 @@ def test_compare_inch_unit():
     assert result.items[0].wish_cloth == 11.0
     assert result.items[0].diff == 1.0
     assert result.items[0].message == "내 옷보다 +1.0inch 큽니다"
+
+
+def make_filled_clothes():
+    garment = SimpleNamespace(
+        name="내 옷",
+        total_length_cm=70.0,
+        shoulder_cm=45.0,
+        chest_cm=52.0,
+        sleeve_cm=20.0,
+        waist_cm=50.0,
+        hip_cm=54.0,
+    )
+    wish = SimpleNamespace(
+        name="위시 상품",
+        total_length_cm=72.0,
+        shoulder_cm=47.0,
+        chest_cm=54.0,
+        sleeve_cm=22.0,
+        waist_cm=52.0,
+        hip_cm=56.0,
+    )
+    return garment, wish
+
+
+def test_compare_excludes_sleeve_for_short_and_long_sleeve():
+    garment, wish = make_filled_clothes()
+
+    result = compare_garment_with_wish(
+        garment,
+        wish,
+        "cm",
+        excluded_fields=frozenset({"sleeve"}),
+    )
+
+    sleeve_item = next(item for item in result.items if item.field == "sleeve")
+
+    assert sleeve_item.comparable is False
+    assert result.compared_count == 5
+    assert result.missing_count == 0
+    assert "소매 기준이 달라 비교에서 제외" in result.notes[0]
+
+
+def test_compare_excludes_total_length_for_pants_and_skirt():
+    garment, wish = make_filled_clothes()
+
+    result = compare_garment_with_wish(
+        garment,
+        wish,
+        "cm",
+        excluded_fields=frozenset({"total_length"}),
+    )
+
+    total_length_item = next(
+        item for item in result.items if item.field == "total_length"
+    )
+
+    assert total_length_item.comparable is False
+    assert result.compared_count == 5
+    assert result.missing_count == 0
+    assert "총장 기준이 달라 비교에서 제외" in result.notes[0]
+
+
+def test_compare_same_detailed_category_has_no_exclusions():
+    garment, wish = make_filled_clothes()
+
+    result = compare_garment_with_wish(
+        garment,
+        wish,
+        "cm",
+        excluded_fields=frozenset(),
+    )
+
+    assert result.compared_count == 6
+    assert result.missing_count == 0
+    assert all(item.comparable for item in result.items)
+    assert result.notes == []

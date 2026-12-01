@@ -36,17 +36,48 @@ def build_message(diff: float, unit: str) -> str:
     return "내 옷과 같습니다"
 
 
-def compare_garment_with_wish(garment, wish, unit: str = "cm") -> CompareResponse:
-    """내 옷과 위시 상품의 치수를 항목별로 비교한다"""
+def compare_garment_with_wish(
+    garment,
+    wish,
+    unit: str = "cm",
+    excluded_fields: frozenset[str] = frozenset(),
+) -> CompareResponse:
+    """내 옷과 위시 상품의 치수를 항목별로 비교한다."""
     items = []
+    notes = []
     compared_count = 0
     missing_count = 0
 
+    exclusion_messages = {
+        "sleeve": "반팔·긴팔은 소매 기준이 달라 비교에서 제외했습니다.",
+        "total_length": "바지·치마는 총장 기준이 달라 비교에서 제외했습니다.",
+    }
+
     for field_name in MEASUREMENT_FIELDS:
+        label = field_name.replace("_cm", "")
+
+        # 제외 부위는 누락이나 비교 완료 개수에 포함하지 않는다.
+        if label in excluded_fields:
+            message = exclusion_messages.get(
+                label,
+                f"{label} 항목은 비교에서 제외했습니다.",
+            )
+            items.append(
+                CompareItem(
+                    field=label,
+                    my_cloth=None,
+                    wish_cloth=None,
+                    diff=None,
+                    message=message,
+                    comparable=False,
+                )
+            )
+            if message not in notes:
+                notes.append(message)
+            continue
+
         my_raw = getattr(garment, field_name)
         wish_raw = getattr(wish, field_name)
-
-        label = field_name.replace("_cm", "")
 
         if my_raw is None or wish_raw is None:
             missing_count += 1
@@ -85,4 +116,5 @@ def compare_garment_with_wish(garment, wish, unit: str = "cm") -> CompareRespons
         items=items,
         compared_count=compared_count,
         missing_count=missing_count,
+        notes=notes,
     )
